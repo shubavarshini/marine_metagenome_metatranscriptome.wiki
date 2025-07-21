@@ -1,5 +1,3 @@
-# Welcome to the marine_metagenome_metatranscriptome wiki
-
 ## Assembling Metagenome-Assembled Genomes (MAGs) from the Four Metagenome Samples
 
 Metagenome assembly was applied separately to each sample using metaSPAdes from SPAdes genome assembler v4.0.0 [PMID:28298430].
