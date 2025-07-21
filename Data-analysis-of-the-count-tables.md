@@ -1,1 +1,2 @@
+Disclaimer: The count data after Salmon quantification on contig sequences and gene sequences were analysed using costume R scripts. Therefore showing on the R-code used to generate figures in the manuscript. 
 ## Abundances of different taxonomies among the metagenome and metatranscriptome samples
