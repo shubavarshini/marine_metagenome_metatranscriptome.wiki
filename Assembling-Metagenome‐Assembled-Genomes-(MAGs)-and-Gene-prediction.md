@@ -1,3 +1,5 @@
+Disclaimer: All the bash scripts were run on a SLURM scheduler under the HPC partition with 128cores/slots [4nodes].
+
 ## Assembling Metagenome-Assembled Genomes (MAGs) from the Four Metagenome Samples
 
 Metagenome assembly was applied separately to each sample using metaSPAdes from SPAdes genome assembler v4.0.0 [PMID:28298430].
