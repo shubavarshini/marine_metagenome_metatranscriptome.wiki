@@ -1,4 +1,5 @@
-Disclaimer: The count data obtained after Salmon quantification on contig or gene sequences were analyzed using custom R scripts. Therefore, selected R code used to generate the figures in the manuscript is shown.
+Disclaimer: The count data obtained after Salmon quantification on contig or gene sequences were analyzed using custom R scripts. Therefore, selected R code used to generate the figures in the manuscript is shown. All R code was written in RStudio 2024.09.1+394 "Cranberry Hibiscus" Release (a1fe401fc08c232d470278d1bc362d05d79753d9, 2024-11-03) for Ubuntu Jammy and executed in R 4.4.2. 
+
 ### Quality assessment of metagenome-assembled genomes (MAGs) using CheckM [Supplementary Figure S16]
 
 ```
