@@ -306,7 +306,7 @@ rela_modules_kegg_long_combined <- rbind(rela_modules_kegg_long_combined,
 ##Adding CAZyme counts but R-code note shown used to generate counts for CAZymes
 rela_modules_kegg_long_combined <- rbind(rela_modules_kegg_long_combined,cazymes)
 
-###Metagenome####
+##Metagenome
 # Get quantile breaks
 q_raw_mg <- quantile(rela_modules_kegg_long_combined$relab[which(rela_modules_kegg_long_combined$Sample %in% mg)], probs = c(0, 0.25, 0.5, 0.75, 1))
 
@@ -353,7 +353,7 @@ bubble_plot_mg <- ggplot(rela_modules_kegg_long_combined[which(rela_modules_kegg
     "[FeFe]- and [NiFe]-hydrogenase" = "[FeFe]- and [NiFe]-hydrogenase"
   )) 
 
-###Metatranscriptome####
+##Metatranscriptome
 # Get quantile breaks
 q_raw_mt <- quantile(rela_modules_kegg_long_combined$relab[which(rela_modules_kegg_long_combined$Sample %in% mt)], probs = c(0, 0.25, 0.5, 0.75, 1))
 
@@ -484,4 +484,79 @@ zscores_matrix_allTaxa_hm <- Heatmap(zscores_matrix_allTaxa[-11,c(4,3,2,1,rev(5:
                                        gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
                                        annotation_name_rot=0)
 )
+```
+
+### Carbon metabolism [Supplementary Figure S20]
+
+```
+suppressMessages(library(data.table))
+suppressMessages(library(tidyverse))
+suppressMessages(library(ComplexHeatmap))
+suppressMessages(library(circlize))
+suppressMessages(library(factoextra))
+suppressMessages(library(phyloseq))
+
+##Data
+dna_rna_relabundance_modules <- fread("Supplementary Table S8",stringsAsFactors = F,data.table = F)
+#carbon_met_relabundanc_modules <- dna_rna_relabundance_modules %>% filter(`KEGG specific pathway` == "Carbon fixation" | `Manuel specific pathway` == "Carbon fixation")
+dna_rna_relabundance_modules$NAME[which(is.na(dna_rna_relabundance_modules$NAME))] <- dna_rna_relabundance_modules$product[which(is.na(dna_rna_relabundance_modules$NAME))]
+dna_rna_relabundance_modules$classification[is.na(dna_rna_relabundance_modules$classification)] <- "Unclassified"
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2", metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+
+##Taxonomy barplot
+
+dna_rna_relabundance_allmodules_taxa <- dna_rna_relabundance_modules %>% filter(`KEGG specific pathway` %in% c("Carbon fixation","Central carbohydrate metabolism") | `Manuel specific pathway` %in% c("Carbon fixation","Central carbohydrate metabolism")) %>% 
+  group_by(classification,NAME) %>% 
+  summarise(across(all_of(c(sample_names,"count")),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+otu <- as.matrix(dna_rna_relabundance_allmodules_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_Feb22_R1","DNA_Mar22_R1","DNA_eOct22_R1","DNA_lOct22_R1","Feb22_R1","Feb22_R2","Feb22_R3","Mar22_R1","Mar22_R2","Mar22_R3","eOct22_R1","eOct22_R2","eOct22_R3","lOct22_R1","lOct22_R2","lOct22_R3")
+
+# Get unique pathway names
+unique_names <- unique(taxa[, "NAME"])
+
+# Optional: store all plots in a list
+cairo_pdf(filename = "Supp_Fig_S20.pdf", width = 8,height = 5,onefile = T,family = "Times New Roman",bg = "transparent")
+for (nm in unique_names) {
+  # message("Plotting: ", nm)
+  
+  # Subset physeq for current pathway
+  physeq_sub <- subset_taxa(physeq, NAME == nm)
+  
+  # Skip if nothing left after filtering
+  if (ntaxa(physeq_sub) == 0) next
+  
+  # Make barplot
+  p <- physeq_sub %>%
+    microViz::comp_barplot(
+      tax_level = "Order",
+      order_with_all_taxa = TRUE,
+      merge_other = FALSE,
+      bar_outline_colour = TRUE,
+      sample_order = sample_order_vec,
+      n_taxa = 20,
+      tax_transform_for_plot = "identity",
+      bar_width = 0.7,
+      palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+    ) +
+    coord_flip() +
+    ggtitle(nm) +
+    guides(fill = guide_legend(ncol = 1))
+  
+  # Save to list or print
+  #plot_list[[nm]] <- p
+  print(p)
+}
+
+##Saving plot
+dev.off()
 ```
