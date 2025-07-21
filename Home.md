@@ -71,3 +71,28 @@ Based on tiara’s categorization of contigs/scaffolds, gene annotation was carr
 #For Tiara's  unknown sequences
 prokka --outdir ${out_path}/unknown --metagenome --cpus 20 $unknown
 ```
+
+The quality-controlled sequenced reads (post adapter-sequence removal) were mapped to all MAGs and genes, including eukaryotic and plastid contigs/scaffolds, using salmon v1.10.3 [PMID: 28263959, PMID: 32894187]
+
+```
+#Concatenating all the binned fasta [including the ones with lowDepth, tooShort and unbinned]
+cat ${mags_path}/*.fa | gzip > ${mags_path}/all_the_spades_megahit_bins_fasta.fa.gz
+
+#Salmon indexing
+salmon index -t ${mags_path}/all_the_spades_megahit_bins_fasta.fa.gz -i ${mags_path}/all_the_spades_bins_fasta.fa.gz_salmonIndex -p 20
+
+#Prokaryotic genes
+#Creating the decoy for Eukaryotic and plastid contigs
+#Greping the headers and removing extra header descriptions after the first space since salmon truncates the headers at the first space occurance.
+grep ">" ${euk} | cut -d " " -f 1 > ${genes_prokka}/decoys_euk_plastid.txt
+grep ">" ${plastid} | cut -d " " -f 1 >> ${genes_prokka}/decoys_euk_plastid.txt
+#Replacing the fasta header > at the beginning
+sed -i -e 's/>//g' ${genes_prokka}/decoys_euk_plastid.txt
+
+#Concatenating all the fasta sequences
+cat ${genes_prokka}/*/PROKKA_*.ffn ${euk} ${plastid} | gzip > ${genes_prokka}/all_the_prokaryotic_genes_decoys_euk_plastid.fa.gz
+
+#Salmon indexing
+salmon index -t ${genes_prokka}/all_the_prokaryotic_genes_decoys_euk_plastid.fa.gz -i ${genes_prokka}/all_the_prokaryotic_genes_decoys_euk_plastid_salmonIndex --decoys ${genes_prokka}/decoys_euk_plastid.txt -p 20
+
+```
