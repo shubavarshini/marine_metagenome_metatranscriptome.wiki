@@ -1,0 +1,1 @@
+## Abundances of different taxonomies among the metagenome and metatranscriptome samples
