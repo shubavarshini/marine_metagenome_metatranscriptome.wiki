@@ -1,5 +1,5 @@
 Disclaimer: The count data obtained after Salmon quantification on contig or gene sequences were analyzed using custom R scripts. Therefore, selected R code used to generate the figures in the manuscript is shown.
-## Quality assessment of metagenome-assembled genomes (MAGs) using CheckM [Supplementary Figure S16]
+### Quality assessment of metagenome-assembled genomes (MAGs) using CheckM [Supplementary Figure S16]
 
 ```
 checkm <- fread("<Supplementary Table S5>",header = T,stringsAsFactors = F,data.table = F)
@@ -14,7 +14,7 @@ checkm_ccs_plot <- ggplot(checkm,aes(x=fct_reorder(`Bin Id`,Completeness),y=Comp
   xlab("Each assembly bin") + ylab("MAG properties") + coord_cartesian(clip = "off")
 ```
 
-## PCoA of coding sequence (CDS) gene abundances was performed after rCLR transformation of relative counts for both metagenome and metatranscriptome samples. PCoA plots were generated using robust Aitchison distances to accommodate the rCLR-transformed data. [Figure 3]
+### PCoA of coding sequence (CDS) gene abundances was performed after rCLR transformation of relative counts for both metagenome and metatranscriptome samples. PCoA plots were generated using robust Aitchison distances to accommodate the rCLR-transformed data. [Figure 3]
 
 ```
 #x is a DGEList object created for initial count quality-check and filtering rows by expression (edgeR::filterByExpr)
@@ -62,7 +62,9 @@ bray_curtis_plot_rna <- bray_curtis_plot_rna + labs(x = paste("Dimension 1 (", r
                                                     title = "MDS Metatranscriptome (rclr)",subtitle = "Distance: Robust Aitchison")
 ```
 
-Differential gene expression analysis and enriched pathway analysis was carried out using the bioconductor package limma v3.60.6 [PMID: 25605792] and its function FRY [PMID: 20610611] respectively. Prokka’s predicted enzyme numbers were used to assign KEGG modules to carry out gene-set enrichment analysis using limma’s FRY. FRY (Fry’s Rotation Gene Set Test) is a method for identifying differential expression across gene sets using linear models, often in gene expression studies. FRY tests whether groups of genes are collectively up- or down-regulated, without needing extensive rotations or simulations. FRY’s output includes p-values for directional and mixed (non-directional) expression changes across gene sets, with False Discovery Rate (FDR) adjustments for multiple testing. 
+### Differential gene expression analysis and enriched pathway analysis was carried out using the bioconductor package limma v3.60.6 [PMID: 25605792] and its function FRY [PMID: 20610611] respectively. 
+
+Prokka’s predicted enzyme numbers were used to assign KEGG modules to carry out gene-set enrichment analysis using limma’s FRY. FRY (Fry’s Rotation Gene Set Test) is a method for identifying differential expression across gene sets using linear models, often in gene expression studies. FRY tests whether groups of genes are collectively up- or down-regulated, without needing extensive rotations or simulations. FRY’s output includes p-values for directional and mixed (non-directional) expression changes across gene sets, with False Discovery Rate (FDR) adjustments for multiple testing. 
 
 ```
 ##data_bc_rna generated in the previous code, creating a design matrix. Can also be done by hand.
@@ -102,7 +104,7 @@ for (i in 1:4) {
 }
 ```
 
-Extracting information for each KEGG module ID from KEGGREST
+### Extracting information for each KEGG module ID from KEGGREST
 
 ```
 module_df_na <- do.call(rbind, lapply(unique(module_df$KEGG_ID[which(is.na(module_df$NAME))]), function(x) {
@@ -160,7 +162,8 @@ module_df <- module_df[which(!is.na(module_df$NAME)),]
 module_df <- bind_rows(module_df,module_df_na)
 write.table(module_df,"kegg_module.tsv",row.names = F,sep = "\t")
 ```
-Figure 4 and Supplementary Figure S19
+
+### Differential expression analysis was followed by pathway enrichment using the FRY method to identify statistically significant KEGG modules. [Figure 4 and Supplementary Figure S19]
 
 ```
 ##Supplementary Table S6 and Figure S19
@@ -227,4 +230,258 @@ pvalue_plot <- ggplot(filtered_table, aes(x = Regulation/100, y = NAME, group = 
     axis.text.y = element_text(colour = "black"),
     strip.background = element_rect(fill = "transparent")
   )
+```
+
+### Overview of microbial abundances and metabolic activity across metagenomes and metatranscriptomes. [Figure 5]
+
+```
+suppressMessages(library(data.table))
+suppressMessages(library(tidyverse))
+
+###Modules for overview####
+
+Carbon_fixation <- c("Carbon fixation")
+acetate_oxidation <- c("Methane metabolism","Bacterial acetogenesis [Fuchs et al. (2011)]",
+                     "Bacterial acetogenesis [Panagiotis et al. (2018)]","Bacterial acetogenesis; Short chain aliphatic acid kinase")
+fefe_nife <- c("Group 1 [FeFe]- and [NiFe]-hydrogenase [Peters et al. (2015)]", 
+               "Group 2b [FeFe]- and [NiFe]-hydrogenase [Peters et al. (2015)]",
+               "Other [FeFe]- and [NiFe]-hydrogenase [Peters et al. (2015)]")
+
+Fermentation <- c("Acetoacetate decarboxylase","Alcohol dehydrogenase","Pyruvate ferredoxin oxidoreductase",
+                  "Acetolactate decarboxylase","Acetyl-CoA transferase","Formate dehydrogenase",
+                  "Lactate dehydrogenase","Dihydroxyacetone kinase","Bacterial acetogenesis; Short chain aliphatic acid kinase")
+metabolisms <- c("Nitrogen metabolism","Sulfur metabolism","Peptidase [MEROPS database]",
+                 "Iron oxidation [Suhadolnik et al. (2021)]", "Manganese-oxidizing mechanisms [Wang et al. (2020)]",
+                 "Arsenic cycle [Suhadolnik et al. (2021)]", "Manganese transporter")
+photorespiration <- c("Light-Driven Oxygen-Releasing Systems")
+cofactors <- c("Cofactor and vitamin metabolism")
+####Relabundance####
+dna_rna_rela_modules <- fread("Supplementary Table S8",stringsAsFactors = F,data.table = F)
+sample_names_mg <- colnames(dna_rna_rela_modules)[16:19]
+sample_names_mt <- colnames(dna_rna_rela_modules)[20:31]
+sample_names <- colnames(dna_rna_rela_modules)[16:31]
+
+get_rela_modules_kegg_long <- function(dna_rna_rela_modules, pathway, sample_names_mg, sample_names_mt, sample_names,name) {
+  rela_modules_kegg_long <- dna_rna_rela_modules %>% 
+    filter(CLASS_specificPathway.KEGG %in% pathway | CLASS_specificPathway.OMd %in% pathway) %>% 
+    summarise(across(all_of(sample_names_mg), ~ sum(.x, na.rm = TRUE)),
+              across(all_of(sample_names_mt), ~ sum(.x, na.rm = TRUE)),
+              #count = round(n() / n_distinct(NAME))
+              count = sum(count)
+              ) %>% 
+    #filter(!is.na(CLASS_specificPathway.KEGG)) %>%
+    pivot_longer(cols = all_of(sample_names), names_to = "Sample", values_to = "relab")
+  
+  rela_modules_kegg_long$Sample <- gsub("metagenome", "DNA", rela_modules_kegg_long$Sample)
+  rela_modules_kegg_long$Sample <- gsub("metatranscriptome", "RNA", rela_modules_kegg_long$Sample)
+  rela_modules_kegg_long$Pathway <- name
+  
+  return(rela_modules_kegg_long)
+}
+
+
+# Apply the function to each pathway and store results in a list
+results_list <- lapply(metabolisms, function(p) {
+  get_rela_modules_kegg_long(dna_rna_rela_modules, p, sample_names_mg, sample_names_mt, sample_names,p)
+})
+
+# Optionally, combine all results into a single dataframe
+rela_modules_kegg_long_combined <- NULL
+rela_modules_kegg_long_combined <- do.call(rbind, results_list)
+
+combine_results <- function(pathways, label) {
+  do.call(rbind, lapply(pathways, function(p) {
+    get_rela_modules_kegg_long(dna_rna_rela_modules, p, sample_names_mg, sample_names_mt, sample_names, label)
+  }))
+}
+
+rela_modules_kegg_long_combined <- rbind(rela_modules_kegg_long_combined,
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, Fermentation, sample_names_mg, sample_names_mt, sample_names, "Fermentation"),
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, Carbon_fixation, sample_names_mg, sample_names_mt, sample_names, "Carbon fixation"),
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, acetate_oxidation, sample_names_mg, sample_names_mt, sample_names, "Acetate oxidation"),
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, fefe_nife, sample_names_mg, sample_names_mt, sample_names, "[FeFe]- and [NiFe]-hydrogenase"),
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, photorespiration, sample_names_mg, sample_names_mt, sample_names, "Light-Driven Oxygen-Releasing Systems"),
+                                         get_rela_modules_kegg_long(dna_rna_rela_modules, cofactors, sample_names_mg, sample_names_mt, sample_names, "Cofactor and vitamin metabolism"))
+
+##Adding CAZyme counts but R-code note shown used to generate counts for CAZymes
+rela_modules_kegg_long_combined <- rbind(rela_modules_kegg_long_combined,cazymes)
+
+###Metagenome####
+# Get quantile breaks
+q_raw_mg <- quantile(rela_modules_kegg_long_combined$relab[which(rela_modules_kegg_long_combined$Sample %in% mg)], probs = c(0, 0.25, 0.5, 0.75, 1))
+
+# Rescale quantiles to 0–1 for gradient mapping
+q_rescaled_mg <- scales::rescale(q_raw_mg, to = c(0, 1))
+
+# Define color palette with 5 colors
+color_palette_mg <- hcl.colors(5, palette = "Blue-Red 3", rev = T)
+
+# Plot
+bubble_plot_mg <- ggplot(rela_modules_kegg_long_combined[which(rela_modules_kegg_long_combined$Sample %in% mg),], aes(
+  x = fct_relevel(Pathway, "Carbon fixation","Acetate oxidation","Nitrogen metabolism","Sulfur metabolism","Fermentation", "CAZymes", 
+                  "Peptidase [MEROPS database]", "Iron oxidation [Suhadolnik et al. (2021)]", "Manganese-oxidizing mechanisms [Wang et al. (2020)]",
+                  "Arsenic cycle [Suhadolnik et al. (2021)]", "Manganese transporter", "[FeFe]- and [NiFe]-hydrogenase"),
+  y = fct_relevel(Sample,
+                  "DNA_Feb22_R1", "DNA_Mar22_R1", "DNA_eOct22_R1", "DNA_lOct22_R1"),
+  size = log10(count),
+  color = relab
+)) +
+  geom_point(alpha = 0.5) +
+  scale_color_gradientn(
+    colors = color_palette_mg,
+    values = q_rescaled_mg,                     # <- properly scaled color positions
+    limits = range(q_raw_mg),                   # <- actual data range
+    breaks = q_raw_mg,                          # <- legend tick positions
+    labels = c("low","low","low","low","high"),  # <- custom labels
+    oob = scales::squish
+  ) + scale_y_discrete(labels = c(
+    "DNA_Feb22_R1" = "Feb 2022",
+    "DNA_Mar22_R1" = "Mar 2022",
+    "DNA_eOct22_R1" = "early Oct 2022",
+    "DNA_lOct22_R1" = "late Oct 2022"
+  )) +
+  theme_minimal(base_size = 12, base_family = "Times New Roman") +
+  labs(color = "Relative\nabundance", size = "Number of genes (log scale)") + 
+  theme(axis.text = element_text(colour = "black"),
+        axis.text.x = element_text(angle = -90,hjust = 1), axis.title = element_blank(), legend.position = "bottom",panel.grid = element_blank()) + 
+  scale_x_discrete(position = "top",labels = c(
+    "Peptidase [MEROPS database]" = "Peptidase", 
+    "Iron oxidation [Suhadolnik et al. (2021)]" = "Iron oxidation", 
+    "Manganese-oxidizing mechanisms [Wang et al. (2020)]" = "Manganese-oxidizing mechanisms",
+    "Arsenic cycle [Suhadolnik et al. (2021)]" = "Arsenic cycle", 
+    "Manganese transporter" = "Manganese transporter", 
+    "[FeFe]- and [NiFe]-hydrogenase" = "[FeFe]- and [NiFe]-hydrogenase"
+  )) 
+
+###Metatranscriptome####
+# Get quantile breaks
+q_raw_mt <- quantile(rela_modules_kegg_long_combined$relab[which(rela_modules_kegg_long_combined$Sample %in% mt)], probs = c(0, 0.25, 0.5, 0.75, 1))
+
+# Rescale quantiles to 0–1 for gradient mapping
+q_rescaled_mt <- scales::rescale(q_raw_mt, to = c(0, 1))
+
+# Define color palette with 5 colors
+color_palette_mt <- hcl.colors(5, palette = "Blue-Red 3", rev = T)
+
+# Plot
+bubble_plot_mt <- ggplot(rela_modules_kegg_long_combined[which(rela_modules_kegg_long_combined$Sample %in% mt),], aes(
+  x = fct_relevel(Pathway, "Carbon fixation","Acetate oxidation","Nitrogen metabolism","Sulfur metabolism","Fermentation", "CAZymes", 
+                  "Peptidase [MEROPS database]", "Iron oxidation [Suhadolnik et al. (2021)]", "Manganese-oxidizing mechanisms [Wang et al. (2020)]",
+                  "Arsenic cycle [Suhadolnik et al. (2021)]", "Manganese transporter", "[FeFe]- and [NiFe]-hydrogenase"),
+  y = fct_relevel(Sample,
+                  "RNA_Feb22_R1", "RNA_Feb22_R2", "RNA_Feb22_R3",
+                  "RNA_Mar22_R1", "RNA_Mar22_R2", "RNA_Mar22_R3",
+                  "RNA_eOct22_R1", "RNA_eOct22_R2", "RNA_eOct22_R3",
+                  "RNA_lOct22_R1", "RNA_lOct22_R2", "RNA_lOct22_R3"),
+  size = log10(count),
+  color = relab
+)) +
+  geom_point(alpha = 0.5) +
+  scale_color_gradientn(
+    colors = color_palette_mt,
+    values = q_rescaled_mt,                     # <- properly scaled color positions
+    limits = range(q_raw_mt),                   # <- actual data range
+    breaks = q_raw_mt,                          # <- legend tick positions
+    labels = c("low","low","low","low","high"),  # <- custom labels
+    oob = scales::squish
+  ) + scale_y_discrete(labels = c(
+    "RNA_Feb22_R1" = "Feb 2022",
+    "RNA_Feb22_R2" = "Feb 2022",
+    "RNA_Feb22_R3" = "Feb 2022",
+    "RNA_Mar22_R1" = "Mar 2022",
+    "RNA_Mar22_R2" = "Mar 2022",
+    "RNA_Mar22_R3" = "Mar 2022",
+    "RNA_eOct22_R1" = "early Oct 2022",
+    "RNA_eOct22_R2" = "early Oct 2022",
+    "RNA_eOct22_R3" = "early Oct 2022",
+    "RNA_lOct22_R1" = "late Oct 2022",
+    "RNA_lOct22_R2" = "late Oct 2022",
+    "RNA_lOct22_R3" = "late Oct 2022"
+  )) +
+  theme_minimal(base_size = 12, base_family = "Times New Roman") +
+  labs(color = "Relative\nabundance", size = "Number of genes (log scale)") + 
+  theme(axis.text = element_text(colour = "black"),axis.text.x = element_blank(),axis.ticks.x = element_blank(), axis.title = element_blank(), 
+        legend.position = "bottom",panel.grid = element_blank()) + 
+  scale_x_discrete(position = "top")
+
+```
+
+### Microbial abundance [second part of Figure 5]
+
+```
+##metagenome_counts_gtdb is supplementary table S8
+
+suppressMessages(library(SummarizedExperiment))
+taxa <- as.matrix(metagenome_counts_gtdb[,c(1:8)])
+
+data <- SummarizedExperiment(assays = list(counts=as.matrix(metagenome_counts_gtdb[,c(9:24)],
+                                                            row.names=metagenome_counts_gtdb[,1])),
+                             rowData = taxa,colData = DataFrame(samples=colnames(metagenome_counts_gtdb)[9:24],
+                                                                type=str_split_fixed(colnames(metagenome_counts_gtdb)[9:24],"_",n=2)[,1],
+                                                                time=str_split_fixed(colnames(metagenome_counts_gtdb)[9:24],"_",n=2)[,2]))
+##Transforming raw counts to relative abundances [column normalization] and z-scores [row normalization]
+assayNames(data)[1] <- "counts"
+tse <- mia::transformAssay(data, method = "relabundance")
+####Z-scores for relative counts####
+# Calculate z-scores across the 4 time points for each species (i.e., row) and module (metagenome, metatranscriptome)
+data_zscores_dna <- mia::transformAssay(tse[,c(2,4,1,3)], method = "standardize",assay.type = "relabundance", MARGIN = "features")
+data_zscores_rna <- mia::transformAssay(tse[,c(8,9,10,14,15,16,11,6,7,5,12,13)], method = "standardize",assay.type = "relabundance", MARGIN = "features")
+
+##Merging necessary information
+metagenome_counts_gtdb_zscores <- bind_cols(metagenome_counts_gtdb[,c(1:8)],assay(data_zscores_dna,"standardize"),assay(data_zscores_rna,"standardize"))
+zscores_matrix_allTaxa <- as.matrix(metagenome_counts_gtdb_zscores[, 9:24])
+rownames(zscores_matrix_allTaxa) <- paste(metagenome_counts_gtdb_zscores$Kingdom,
+                                          metagenome_counts_gtdb_zscores$Phylum,
+                                          metagenome_counts_gtdb_zscores$Class,
+                                          metagenome_counts_gtdb_zscores$Order,
+                                          metagenome_counts_gtdb_zscores$Species,
+                                          sep = ";")
+rownames(zscores_matrix_allTaxa) <- gsub(";NA;NA;NA;NA","",rownames(zscores_matrix_allTaxa))
+
+# zscores_matrix_allTaxa <- zscores_matrix_allTaxa[,c(2,4,1,3,8,9,10,14,15,16,11,6,7,5,12,13)]
+colnames(zscores_matrix_allTaxa) <- str_split_fixed(colnames(zscores_matrix_allTaxa),"\\...",n=2)[,1]
+amyrose_palette <- hcl.colors(3, palette = "Fall")
+zscores_matrix_allTaxa_hm <- Heatmap(zscores_matrix_allTaxa[-11,c(4,3,2,1,rev(5:16))],
+                                     name = "Z-score",                        # Title for the legend
+                                     column_labels = str_split_fixed(colnames(zscores_matrix_allTaxa)[c(4,3,2,1,rev(5:16))],"_",n=2)[,2],
+                                     row_labels = c(rownames(zscores_matrix_allTaxa)[c(1:10,12,13,14)],paste(metagenome_counts_gtdb_zscores$Class[15:51],metagenome_counts_gtdb_zscores$Order[15:51],metagenome_counts_gtdb_zscores$Species[15:51],sep = ";")),
+                                     col = colorRamp2(c(range(zscores_matrix_allTaxa)[1],0,range(zscores_matrix_allTaxa)[2]), amyrose_palette),  # Color scale for z-scores
+                                     show_row_names = TRUE,                   # Show row names (time points)
+                                     show_column_names = TRUE,                # Show column names (species/taxa)
+                                     row_names_side = "left",                 # Place row names on the left
+                                     column_names_side = "bottom",               # Place column names on the top
+                                     cluster_rows = F,                     # Cluster rows (time points)
+                                     cluster_columns = F,                  # Cluster columns (species/taxa)
+                                     column_dend_side = "top",
+                                     row_dend_side = "left",
+                                     show_row_dend = F,
+                                     heatmap_legend_param = list(title = "Z-scores",legend_direction = "vertical"),  # Customize the legend
+                                     rect_gp = gpar(col = "white", lwd = 2),
+                                     row_names_gp = gpar(fontsize = 6,fontfamily="Times New Roman"),
+                                     column_names_gp = gpar(fontsize = 8,fontfamily="Times New Roman"),
+                                     #row_km = 4,
+                                     column_names_rot = 90,
+                                     row_names_centered = FALSE, 
+                                     column_names_centered = TRUE,
+                                     column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5), row_split = c(rep(1,13),2,3,rep(4,5),rep(5,3),rep(6,3),rep(7,2),rep(8,10),rep(9,1),rep(10,2),rep(11,8),12),
+                                     row_gap = unit(0.3,"cm"),column_gap = unit(0.3,"cm"),
+                                     row_names_max_width = max_text_width(rownames(zscores_matrix_allTaxa), gp = gpar(fontsize = 8)),
+                                     width = unit(8,"cm"),height = unit(16,"cm"),
+                                     left_annotation = rowAnnotation(
+                                       Kingdom = metagenome_counts_gtdb_zscores$Kingdom[-11],
+                                       Phylum = metagenome_counts_gtdb_zscores$Phylum[-11],
+                                       col = list(Kingdom = c("d__Archaea"="#BF00FF","d__Bacteria"="gold","Unclassified Archaea Feb22"="#BF00FF","Unclassified Archaea Mar22"="#BF00FF","Unclassified Archaea co-assembly"="#BF00FF","Unclassified Archaea eOct22"="#BF00FF",
+                                                              "Unclassified Archaea lOct22"="#BF00FF","Unclassified Bacteria Feb22"="gold","Unclassified Bacteria Mar22"="gold","Unclassified Bacteria co-assembly"="gold",
+                                                              "Unclassified Bacteria eOct22"="gold","Unclassified Bacteria lOct22"="gold","Unclassified Mar22"="lightgrey","Unclassified co-assembly"="lightgrey","Unclassified lOct22"="lightgrey"),
+                                                  Phylum = c("NA"="lightgrey","p__Thermoplasmatota"='#e6194b',"p__Acidobacteriota"="#bfef45","p__Actinomycetota"='#4363d8',"p__Bacteroidota"= '#f032e6',"p__Chloroflexota"='#3cb44b',
+                                                             "p__Cyanobacteriota"='#000000',"p__Desulfobacterota"= '#9a6324',"p__Myxococcota"= '#e6beff',"p__Planctomycetota"='#f58231',
+                                                             "p__Pseudomonadota"= '#fabebe',"p__Verrucomicrobiota"= '#000075')),
+                                       gap=unit(1,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                                       annotation_name_rot=90),
+                                     top_annotation = columnAnnotation(
+                                       Type = str_split_fixed(colnames(zscores_matrix_allTaxa),"_",n=2)[,1],
+                                       col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                                       gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                                       annotation_name_rot=0)
+)
 ```
