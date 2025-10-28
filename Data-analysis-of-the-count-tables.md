@@ -1,6 +1,6 @@
 Disclaimer: The count data obtained after Salmon quantification on contig or gene sequences were analyzed using custom R scripts. Therefore, selected R code used to generate the figures in the manuscript is shown. All R code was written in RStudio 2024.09.1+394 "Cranberry Hibiscus" Release (a1fe401fc08c232d470278d1bc362d05d79753d9, 2024-11-03) for Ubuntu Jammy and executed in R 4.4.2. 
 
-### Quality assessment of metagenome-assembled genomes (MAGs) using CheckM [Supplementary Figure S16]
+### Quality assessment of metagenome-assembled genomes (MAGs) using CheckM [Supplementary Figure S2]
 
 ```
 checkm <- fread("<Supplementary Table S5>",header = T,stringsAsFactors = F,data.table = F)
@@ -15,7 +15,7 @@ checkm_ccs_plot <- ggplot(checkm,aes(x=fct_reorder(`Bin Id`,Completeness),y=Comp
   xlab("Each assembly bin") + ylab("MAG properties") + coord_cartesian(clip = "off")
 ```
 
-### PCoA of coding sequence (CDS) gene abundances was performed after rCLR transformation of relative counts for both metagenome and metatranscriptome samples. PCoA plots were generated using robust Aitchison distances to accommodate the rCLR-transformed data. [Figure 3]
+### PCoA of coding sequence (CDS) gene abundances was performed after rCLR transformation of relative counts for both metagenome and metatranscriptome samples. PCoA plots were generated using robust Aitchison distances to accommodate the rCLR-transformed data. [Figure S10]
 
 ```
 #x is a DGEList object created for initial count quality-check and filtering rows by expression (edgeR::filterByExpr)
@@ -164,7 +164,7 @@ module_df <- bind_rows(module_df,module_df_na)
 write.table(module_df,"kegg_module.tsv",row.names = F,sep = "\t")
 ```
 
-### Differential expression analysis was followed by pathway enrichment using the FRY method to identify statistically significant KEGG modules. [Figure 4 and Supplementary Figure S19]
+### Differential expression analysis was followed by pathway enrichment using the FRY method to identify statistically significant KEGG modules. [Figure 6 and Supplementary Figure S11]
 
 ```
 ##Supplementary Table S6 and Figure S19
@@ -199,7 +199,7 @@ mixed_pvalue_plot <- ggplot(filtered_table, aes(x = Regulation/100, y = NAME, gr
     strip.background = element_rect(fill = "transparent")
   )
 
-##Supplementary Table S7 and Figure 4
+##Supplementary Table S7 and Figure 6
 #PValue
 # View result
 filtered_table <- long_table %>%
@@ -233,7 +233,7 @@ pvalue_plot <- ggplot(filtered_table, aes(x = Regulation/100, y = NAME, group = 
   )
 ```
 
-### Overview of microbial abundances and metabolic activity across metagenomes and metatranscriptomes. [Figure 5]
+### Overview of microbial abundances and metabolic activity across metagenomes and metatranscriptomes. [Figure 4]
 
 ```
 suppressMessages(library(data.table))
@@ -407,7 +407,7 @@ bubble_plot_mt <- ggplot(rela_modules_kegg_long_combined[which(rela_modules_kegg
 
 ```
 
-### Microbial abundance [second part of Figure 5]
+### Microbial abundance/expression [second part of Figure 4]
 
 ```
 ##metagenome_counts_gtdb is supplementary table S8
@@ -487,7 +487,7 @@ zscores_matrix_allTaxa_hm <- Heatmap(zscores_matrix_allTaxa[-11,c(4,3,2,1,rev(5:
 )
 ```
 
-### Carbon metabolism [Supplementary Figure S20]
+### Carbon metabolism [Supplementary Figure S12]
 
 ```
 suppressMessages(library(data.table))
