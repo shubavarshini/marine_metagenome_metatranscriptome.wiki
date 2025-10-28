@@ -486,7 +486,656 @@ zscores_matrix_allTaxa_hm <- Heatmap(zscores_matrix_allTaxa[-11,c(4,3,2,1,rev(5:
                                        annotation_name_rot=0)
 )
 ```
+### Differential Expression as denoted by KEGG modules and taxonomic distribution for CAZymes (A), carbon (re)cycling (B), nitrogen metabolism (C), sulfur metabolism (D) and iron cycling (E). [Figure 5]
+```
+suppressMessages(library(data.table))
+suppressMessages(library(tidyverse))
+suppressMessages(library(ComplexHeatmap))
+suppressMessages(library(circlize))
+suppressMessages(library(factoextra))
+suppressMessages(library(phyloseq))
 
+####load_data####
+###Metatranscriptome labels already changed in script pathwayModuleNames_taxanomy_abundances.R
+
+dna_rna_relabundance_modules <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots/pathwayModuleNames_taxanomy_dna_rna_relabundance_allRows.tsv",
+                                      sep="\t",stringsAsFactors = F,data.table = F)
+dna_rna_rclr_modules <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots/pathwayModuleNames_taxanomy_dna_rna_rclr_allRows.tsv",
+                              sep="\t",stringsAsFactors = F,data.table = F)
+#####HEATMAPS####
+################ CAZymes HM ##################
+cazyme_db <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/subfam_EC_mapping.tsv",sep="\t",stringsAsFactors = F,data.table = F)
+dna_rna_rclr_cazyme <- left_join(dna_rna_rclr_modules,cazyme_db,by=c("EC_number"="V2"),multiple = "first")
+dna_rna_rclr_cazyme$V5[dna_rna_rclr_cazyme$EC_number == "2.4.1.-"] <- "Hexosyltransferases"
+dna_rna_rclr_cazyme$V5[dna_rna_rclr_cazyme$EC_number == "1.-.-.-"] <- "Oxidoreductases"
+dna_rna_rclr_cazyme <- dna_rna_rclr_cazyme %>% filter(if_all(c(V1, V3, V4, V5),~ !is.na(.x)))
+dna_rna_rclr_cazyme$CAZyme <- str_extract(dna_rna_rclr_cazyme$V1,"^([A-Za-z]{2,3})")
+dna_rna_rclr_cazyme$V5[which(dna_rna_rclr_cazyme$V5 == "-")] <- "Others"
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+dna_rna_rclr_cazyme_df <- dna_rna_rclr_cazyme %>% group_by(CAZyme,V5) %>% 
+  summarise(count = n(),
+            #significant_score= (mean(logFC)*-log10(min(adj.P.Val))), 
+            across(all_of(sample_names),mean))
+dna_rna_rclr_cazyme_df <- dna_rna_rclr_cazyme_df[,c(1,2,3,5,7,4,6,11,12,13,17,18,19,8,9,10,14,15,16)]
+dna_rna_rclr_cazyme_df <- dna_rna_rclr_cazyme_df[which(rowSums(dna_rna_rclr_cazyme_df[,8:19]) != 0),]
+colnames(dna_rna_rclr_cazyme_df) <- gsub("metagenome_|metatranscriptome_","",colnames(dna_rna_rclr_cazyme_df))
+
+
+color_palette <- hcl.colors(3, palette = "Blue-Yellow 3",rev = T)
+ranges_palette <- c(range(as.matrix(dna_rna_rclr_cazyme_df[,c(4:19)]))[1],-0.01,range(as.matrix(dna_rna_rclr_cazyme_df[,c(4:19)]))[2])
+
+cazyme_hm <- Heatmap(as.matrix(dna_rna_rclr_cazyme_df[,c(4:19)]),
+                     row_labels = paste(dna_rna_rclr_cazyme_df$CAZyme,dna_rna_rclr_cazyme_df$V5,sep = "-"),
+                     column_labels = gsub("_R[1-3]","",colnames(dna_rna_rclr_cazyme_df)[4:19]),
+                     name = "dna_rna_rclr_cazyme_df",                        # Title for the legend
+                     col = colorRamp2(ranges_palette, color_palette),  # Color scale for z-scores
+                     show_row_names = TRUE,                   # Show row names (time points)
+                     show_column_names = TRUE,                # Show column names (species/taxa)
+                     row_names_side = "left",                 # Place row names on the left
+                     column_names_side = "bottom",               # Place column names on the top
+                     cluster_rows = F,                     # Cluster rows (time points)
+                     cluster_columns = F,                  # Cluster columns (species/taxa)
+                     show_row_dend = F,
+                     heatmap_legend_param = list(title = "Robust CLR"),  # Customize the legend
+                     rect_gp = gpar(col = "white", lwd = 0.5),
+                     row_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                     column_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                     column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5),column_title = "Carbohydrate-Active enzymes [CAZymes]", column_title_gp = gpar(fontsize = 14,fontfamily="Times New Roman"),
+                     # row_km = 6,
+                     column_names_rot = 90,
+                     row_names_centered = FALSE, 
+                     column_names_centered = TRUE,
+                     row_names_max_width = max_text_width(paste(dna_rna_rclr_cazyme_df$CAZyme,dna_rna_rclr_cazyme_df$V5,sep = "-"), gp = gpar(fontsize = 8)),
+                     row_dend_width=unit(8,"mm"),
+                     column_dend_height = unit(5,"mm"),
+                     width = unit(5,"cm"),height = unit(7,"cm"),
+                     right_annotation = rowAnnotation(
+                       `No. of Genes` = anno_barplot(dna_rna_rclr_cazyme_df$count,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                       #`Significant score` = anno_barplot(dna_rna_rclr_cazyme_df$significant_score,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                       gap=unit(0.2,"cm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                       annotation_name_rot=0),
+                     top_annotation = columnAnnotation(
+                       Type = c(rep("metagenome",4),rep("metatranscriptome",12)),
+                       col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                       gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                       annotation_name_rot=0, annotation_name_side = "left")
+)
+
+################ Carbon fixation HM ##################
+carbon_met_rclr_modules <- dna_rna_rclr_modules %>% filter(CLASS_specificPathway.KEGG == "Carbon fixation" | CLASS_specificPathway.OMd == "Carbon fixation" | CLASS_specificPathway.OMd == "Bacterial acetogenesis")
+carbon_met_rclr_modules$NAME[which(is.na(carbon_met_rclr_modules$NAME))] <- carbon_met_rclr_modules$product[which(is.na(carbon_met_rclr_modules$NAME))]
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+df_cf <- carbon_met_rclr_modules %>% group_by(NAME) %>% summarise(across(all_of(sample_names), mean),count = n())
+colnames(df_cf) <- gsub("metatranscriptome_","",colnames(df_cf))
+colnames(df_cf) <- gsub("metagenome_","",colnames(df_cf))
+df_cf  <- df_cf [,c(1,18,3,5,2,4,9:11,15:17,6,7,8,12,13,14)]
+color_palette <- hcl.colors(3, palette = "Blue-Yellow 3",rev = T)
+ranges_palette <- c(range(as.matrix(df_cf[,c(3:18)]))[1],-0.01,range(as.matrix(df_cf[,c(3:18)]))[2])
+df_hm_cf <- Heatmap(as.matrix(df_cf[,c(3:18)]),
+                 row_labels = df_cf$NAME,
+                 column_labels = gsub("_R[1-3]","",colnames(df_cf)[3:18]),
+                 name = "df_energy",                        # Title for the legend
+                 col = colorRamp2(ranges_palette, color_palette),  # Color scale for z-scores
+                 show_row_names = TRUE,                   # Show row names (time points)
+                 show_column_names = TRUE,                # Show column names (species/taxa)
+                 row_names_side = "left",                 # Place row names on the left
+                 column_names_side = "bottom",               # Place column names on the top
+                 cluster_rows = T,                     # Cluster rows (time points)
+                 cluster_columns = F,                  # Cluster columns (species/taxa)
+                 show_row_dend = F,
+                 heatmap_legend_param = list(title = "Robust CLR"),  # Customize the legend
+                 rect_gp = gpar(col = "white", lwd = 0.5),
+                 row_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 column_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 #row_split = names(text_annotations_energy),row_title = NULL, 
+                 column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5),column_title = "Carbon (re)cycling", column_title_gp = gpar(fontsize = 14,fontfamily="Times New Roman"),
+                 # row_km = 6,
+                 column_names_rot = 90,
+                 row_names_centered = FALSE, 
+                 column_names_centered = TRUE,
+                 row_names_max_width = max_text_width(df_cf$NAME, gp = gpar(fontsize = 8)),
+                 row_dend_width=unit(8,"mm"),
+                 column_dend_height = unit(5,"mm"),
+                 width = unit(7,"cm"), height = unit(7,"cm"),
+                 right_annotation = rowAnnotation(
+                   `No. of Genes` = anno_barplot(df_cf$count,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                   #`Significant score` = anno_barplot(df$significant_score,border = T,gp = gpar(fill = "black", col = "black"),width = unit(3,"cm")),
+                   #textbox = anno_textbox(names(text_annotations_energy), text_annotations_energy,by = "anno_block", background_gp = gpar(fill="transparent",col="transparent"),gp=gpar(fontsize = 6,fontfamily="Times New Roman",color="black")),
+                   gap=unit(1,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0),
+                 top_annotation = columnAnnotation(
+                   Type = c(rep("metagenome",4),rep("metatranscriptome",12)),
+                   col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                   gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0, annotation_name_side = "left")
+)
+
+################ Nitrogen Metabolism HM ##################
+nitrogen_met_rclr_modules <- dna_rna_rclr_modules %>% filter(CLASS_specificPathway.KEGG == "Nitrogen metabolism" | CLASS_specificPathway.OMd == "Nitrogen metabolism")
+nitrogen_met_rclr_modules$NAME[which(is.na(nitrogen_met_rclr_modules$NAME))] <- nitrogen_met_rclr_modules$product[which(is.na(nitrogen_met_rclr_modules$NAME))]
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+df <- nitrogen_met_rclr_modules %>% group_by(NAME) %>% summarise(across(all_of(sample_names), mean),count = n())
+
+colnames(df) <- gsub("metatranscriptome_","",colnames(df))
+colnames(df) <- gsub("metagenome_","",colnames(df))
+df <- df[,c(1,18,3,5,2,4,9:11,15:17,6,7,8,12,13,14)]
+color_palette <- hcl.colors(3, palette = "Blue-Yellow 3",rev = T)
+ranges_palette <- c(range(as.matrix(df[,c(3:18)]))[1],-0.01,range(as.matrix(df[,c(3:18)]))[2])
+df_hm_nm <- Heatmap(as.matrix(df[,c(3:18)]),
+                 row_labels = df$NAME,
+                 column_labels = gsub("_R[1-3]","",colnames(df)[3:18]),
+                 name = "df_energy",                        # Title for the legend
+                 col = colorRamp2(ranges_palette, color_palette),  # Color scale for z-scores
+                 show_row_names = TRUE,                   # Show row names (time points)
+                 show_column_names = TRUE,                # Show column names (species/taxa)
+                 row_names_side = "left",                 # Place row names on the left
+                 column_names_side = "bottom",               # Place column names on the top
+                 cluster_rows = T,                     # Cluster rows (time points)
+                 cluster_columns = F,                  # Cluster columns (species/taxa)
+                 show_row_dend = F,
+                 heatmap_legend_param = list(title = "Robust CLR"),  # Customize the legend
+                 rect_gp = gpar(col = "white", lwd = 0.5),
+                 row_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 column_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 #row_split = names(text_annotations_energy),row_title = NULL, 
+                 column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5),column_title = "Nitrogen metabolism", column_title_gp = gpar(fontsize = 14,fontfamily="Times New Roman"),
+                 # row_km = 6,
+                 column_names_rot = 90,
+                 row_names_centered = FALSE, 
+                 column_names_centered = TRUE,
+                 row_names_max_width = max_text_width(df$NAME, gp = gpar(fontsize = 8)),
+                 row_dend_width=unit(8,"mm"),
+                 column_dend_height = unit(5,"mm"),
+                 width = unit(6,"cm"), height = unit(3,"cm"),
+                 right_annotation = rowAnnotation(
+                   `No. of Genes` = anno_barplot(df$count,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                   #`Significant score` = anno_barplot(df$significant_score,border = T,gp = gpar(fill = "black", col = "black"),width = unit(3,"cm")),
+                   #textbox = anno_textbox(names(text_annotations_energy), text_annotations_energy,by = "anno_block", background_gp = gpar(fill="transparent",col="transparent"),gp=gpar(fontsize = 6,fontfamily="Times New Roman",color="black")),
+                   gap=unit(1,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0),
+                 top_annotation = columnAnnotation(
+                   Type = c(rep("metagenome",4),rep("metatranscriptome",12)),
+                   col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                   gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0, annotation_name_side = "left")
+)
+
+################ Sulfur Metabolism HM  ##################
+sulfur_met_rclr_modules <- dna_rna_rclr_modules %>% filter(CLASS_specificPathway.KEGG == "Sulfur metabolism" | CLASS_specificPathway.OMd == "Sulfur metabolism")
+sulfur_met_rclr_modules$NAME[which(is.na(sulfur_met_rclr_modules$NAME))] <- sulfur_met_rclr_modules$product[which(is.na(sulfur_met_rclr_modules$NAME))]
+sulfur_met_rclr_modules$NAME[which(sulfur_met_rclr_modules$CLASS_specificPathway.KEGG == "Methane metabolism")] <- sulfur_met_rclr_modules$product[which(sulfur_met_rclr_modules$CLASS_specificPathway.KEGG == "Methane metabolism")]
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+df <- sulfur_met_rclr_modules %>% group_by(NAME) %>% summarise(across(all_of(sample_names), mean),count = n())
+
+colnames(df) <- gsub("metatranscriptome_","",colnames(df))
+colnames(df) <- gsub("metagenome_","",colnames(df))
+
+df <- df[,c(1,18,3,5,2,4,9:11,15:17,6,7,8,12,13,14)]
+color_palette <- hcl.colors(3, palette = "Blue-Yellow 3",rev = T)
+ranges_palette <- c(range(as.matrix(df[,c(3:18)]))[1],-0.01,range(as.matrix(df[,c(3:18)]))[2])
+df_hm_sm <- Heatmap(as.matrix(df[,c(3:18)]),
+                 row_labels = df$NAME,
+                 column_labels = gsub("_R[1-3]","",colnames(df)[3:18]),
+                 name = "df_energy",                        # Title for the legend
+                 col = colorRamp2(ranges_palette, color_palette),  # Color scale for z-scores
+                 show_row_names = TRUE,                   # Show row names (time points)
+                 show_column_names = TRUE,                # Show column names (species/taxa)
+                 row_names_side = "left",                 # Place row names on the left
+                 column_names_side = "bottom",               # Place column names on the top
+                 cluster_rows = T,                     # Cluster rows (time points)
+                 cluster_columns = F,                  # Cluster columns (species/taxa)
+                 show_row_dend = F,
+                 heatmap_legend_param = list(title = "Robust CLR"),  # Customize the legend
+                 rect_gp = gpar(col = "white", lwd = 0.5),
+                 row_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 column_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 #row_split = names(text_annotations_energy),row_title = NULL, 
+                 column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5),column_title = "Sulfur metabolism", column_title_gp = gpar(fontsize = 14,fontfamily="Times New Roman"),
+                 # row_km = 6,
+                 column_names_rot = 90,
+                 row_names_centered = FALSE, 
+                 column_names_centered = TRUE,
+                 row_names_max_width = max_text_width(df$NAME, gp = gpar(fontsize = 8)),
+                 row_dend_width=unit(8,"mm"),
+                 column_dend_height = unit(5,"mm"),
+                 width = unit(6,"cm"), height = unit(4.5,"cm"),
+                 right_annotation = rowAnnotation(
+                   `No. of Genes` = anno_barplot(df$count,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                   #`Significant score` = anno_barplot(df$significant_score,border = T,gp = gpar(fill = "black", col = "black"),width = unit(3,"cm")),
+                   #textbox = anno_textbox(names(text_annotations_energy), text_annotations_energy,by = "anno_block", background_gp = gpar(fill="transparent",col="transparent"),gp=gpar(fontsize = 6,fontfamily="Times New Roman",color="black")),
+                   gap=unit(1,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0),
+                 top_annotation = columnAnnotation(
+                   Type = c(rep("metagenome",4),rep("metatranscriptome",12)),
+                   col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                   gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0, annotation_name_side = "left")
+)
+
+################ Iron cycling HM  ##################
+iron_rclr_modules <- dna_rna_rclr_modules %>% filter(CLASS_specificPathway.KEGG == "Iron oxidation [Suhadolnik et al. (2021)]" | CLASS_specificPathway.OMd == "Iron oxidation [Suhadolnik et al. (2021)]")
+iron_rclr_modules$NAME[which(is.na(iron_rclr_modules$NAME))] <- iron_rclr_modules$product[which(is.na(iron_rclr_modules$NAME))]
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+df <- iron_rclr_modules %>% group_by(NAME) %>% summarise(across(all_of(sample_names), mean),count = n()) 
+
+colnames(df) <- gsub("metatranscriptome_","",colnames(df))
+colnames(df) <- gsub("metagenome_","",colnames(df))
+
+df <- df[,c(1,18,3,5,2,4,9:11,15:17,6,7,8,12,13,14)]
+color_palette <- hcl.colors(3, palette = "Blue-Yellow 3",rev = T)
+ranges_palette <- c(range(as.matrix(df[,c(3:18)]))[1],-0.01,range(as.matrix(df[,c(3:18)]))[2])
+df_hm_ic <- Heatmap(as.matrix(df[,c(3:18)]),
+                 row_labels = df$NAME,
+                 column_labels = gsub("_R[1-3]","",colnames(df)[3:18]),
+                 name = "df_energy",                        # Title for the legend
+                 col = colorRamp2(ranges_palette, color_palette),  # Color scale for z-scores
+                 show_row_names = TRUE,                   # Show row names (time points)
+                 show_column_names = TRUE,                # Show column names (species/taxa)
+                 row_names_side = "left",                 # Place row names on the left
+                 column_names_side = "bottom",               # Place column names on the top
+                 cluster_rows = T,                     # Cluster rows (time points)
+                 cluster_columns = F,                  # Cluster columns (species/taxa)
+                 show_row_dend = F,
+                 heatmap_legend_param = list(title = "Robust CLR"),  # Customize the legend
+                 rect_gp = gpar(col = "white", lwd = 0.5),
+                 row_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 column_names_gp = gpar(fontsize = 10,fontfamily="Times New Roman"),
+                 #row_split = names(text_annotations_energy),row_title = NULL,
+                 column_split = c(1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5),column_title = "Iron cycling", column_title_gp = gpar(fontsize = 14,fontfamily="Times New Roman"),
+                 # row_km = 6,
+                 column_names_rot = 90,
+                 row_names_centered = FALSE, 
+                 column_names_centered = TRUE,
+                 row_names_max_width = max_text_width(df$NAME, gp = gpar(fontsize = 8)),
+                 row_dend_width=unit(8,"mm"),
+                 column_dend_height = unit(5,"mm"),
+                 width = unit(6,"cm"), height = unit(9,"cm"),
+                 right_annotation = rowAnnotation(
+                   `No. of Genes` = anno_barplot(df$count,border = T,gp = gpar(fill = "black", col = "black"),width = unit(2,"cm")),
+                   #`Significant score` = anno_barplot(df$significant_score,border = T,gp = gpar(fill = "black", col = "black"),width = unit(3,"cm")),
+                   #textbox = anno_textbox(names(text_annotations_energy), text_annotations_energy,by = "anno_block", background_gp = gpar(fill="transparent",col="transparent"),gp=gpar(fontsize = 6,fontfamily="Times New Roman",color="black")),
+                   gap=unit(1,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0),
+                 top_annotation = columnAnnotation(
+                   Type = c(rep("metagenome",4),rep("metatranscriptome",12)),
+                   col = list(Type = c("metagenome"="#089392","metatranscriptome"="#CF597E")),
+                   gap=unit(2,"mm"),annotation_name_gp=gpar(fontsize = 10,fontfamily="Times New Roman"),
+                   annotation_name_rot=0, annotation_name_side = "left")
+)
+#######################################################################################################################################################################################################
+#### TAXONOMY PLOTS ####
+##### CAZymes ####
+dna_rna_relabundance_cazyme <- left_join(dna_rna_relabundance_modules,cazyme_db,by=c("EC_number"="V2"),multiple = "first")
+dna_rna_relabundance_cazyme$V5[dna_rna_relabundance_cazyme$EC_number == "2.4.1.-"] <- "Hexosyltransferases"
+dna_rna_relabundance_cazyme$V5[dna_rna_relabundance_cazyme$EC_number == "1.-.-.-"] <- "Oxidoreductases"
+dna_rna_relabundance_cazyme <- dna_rna_relabundance_cazyme %>% filter(if_all(c(V1, V3, V4, V5),~ !is.na(.x)))
+dna_rna_relabundance_cazyme$CAZyme <- str_extract(dna_rna_relabundance_cazyme$V1,"^([A-Za-z]{2,3})")
+dna_rna_relabundance_cazyme$V5[which(dna_rna_relabundance_cazyme$V5 == "-")] <- "Others"
+
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
+                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
+                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+
+dna_rna_relabundance_cazyme_df_taxa <- dna_rna_relabundance_cazyme %>% group_by(classification) %>% 
+  summarise(count = n(),
+            #significant_score= (mean(logFC)*-log10(min(adj.P.Val))), 
+            across(all_of(sample_names),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+dna_rna_relabundance_cazyme_df_taxa$classification[37] <- "Unclassified"
+
+library("phyloseq")
+otu <- as.matrix(dna_rna_relabundance_cazyme_df_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+rownames(otu) <- dna_rna_relabundance_cazyme_df_taxa$classification
+taxa <- as.matrix(dna_rna_relabundance_cazyme_df_taxa[,c("Kingdom","Phylum","Class","Order","Family","Genus","Species")])
+rownames(taxa) <- dna_rna_relabundance_cazyme_df_taxa$classification
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_lOct22_R1","DNA_eOct22_R1","DNA_Mar22_R1","DNA_Feb22_R1",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "Mar22_R1", "Mar22_R2","Mar22_R3",
+                      "Feb22_R1","Feb22_R2","Feb22_R3")
+
+# Create a sample_data dataframe
+sdf <- data.frame(
+  SAMPLE = sample_names(physeq),
+  new_label = gsub("_R[1-3]", "", sample_names(physeq))
+)
+rownames(sdf) <- sdf$SAMPLE
+
+# Attach it to the phyloseq object
+physeq_cazyme <- merge_phyloseq(physeq, sample_data(sdf))
+
+taxa_order_plot_cazymes <- physeq_cazyme %>% microViz::comp_barplot(tax_level = "Order", order_with_all_taxa = TRUE, merge_other = FALSE,
+    bar_outline_colour = TRUE, sample_order = sample_order_vec, n_taxa = 20,
+    tax_transform_for_plot = "identity", label = "new_label",   # <- name of the new sample_data column
+    bar_width = 0.95, palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+  ) + coord_flip() + guides(fill = guide_legend(ncol = 1))
+
+#####Carbon fixation#####
+carbon_met_relabundanc_modules <- dna_rna_relabundance_modules %>% filter(CLASS_specificPathway.KEGG == "Carbon fixation" | CLASS_specificPathway.OMd == "Carbon fixation" | CLASS_specificPathway.OMd == "Bacterial acetogenesis")
+carbon_met_relabundanc_modules$NAME[which(is.na(carbon_met_relabundanc_modules$NAME))] <- carbon_met_relabundanc_modules$product[which(is.na(carbon_met_relabundanc_modules$NAME))]
+
+dna_rna_relabundance_energymet_taxa <- carbon_met_relabundanc_modules %>% 
+  group_by(classification) %>% 
+  summarise(across(all_of(c(sample_names,"count")),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+otu <- as.matrix(dna_rna_relabundance_energymet_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+rownames(otu) <- dna_rna_relabundance_energymet_taxa$classification
+taxa <- as.matrix(dna_rna_relabundance_energymet_taxa[,c("Kingdom","Phylum","Class","Order","Family","Genus","Species")])
+rownames(taxa) <- dna_rna_relabundance_energymet_taxa$classification
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_lOct22_R1","DNA_eOct22_R1","DNA_Mar22_R1","DNA_Feb22_R1",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "Mar22_R1", "Mar22_R2","Mar22_R3",
+                      "Feb22_R1","Feb22_R2","Feb22_R3")
+
+# Create a sample_data dataframe
+sdf <- data.frame(SAMPLE = sample_names(physeq), new_label = gsub("_R[1-3]", "", sample_names(physeq)))
+rownames(sdf) <- sdf$SAMPLE
+
+# Attach it to the phyloseq object
+physeq_cf <- merge_phyloseq(physeq, sample_data(sdf))
+
+# Now plot, using the column name (not the vector) for label
+taxa_order_plot_cf <- physeq_cf %>% microViz::comp_barplot(tax_level = "Order",order_with_all_taxa = TRUE,merge_other = FALSE,
+    bar_outline_colour = TRUE, sample_order = sample_order_vec, n_taxa = 20,
+    tax_transform_for_plot = "identity",label = "new_label",   # <- name of the new sample_data column
+    bar_width = 0.95, palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+  ) + coord_flip() + guides(fill = guide_legend(ncol = 1))
+
+#####Nitrogen metabolism#####
+nitrogen_met_relabundanc_modules <- dna_rna_relabundance_modules %>% filter(CLASS_specificPathway.KEGG == "Nitrogen metabolism" | CLASS_specificPathway.OMd == "Nitrogen metabolism")
+nitrogen_met_relabundanc_modules$NAME[which(is.na(nitrogen_met_relabundanc_modules$NAME))] <- nitrogen_met_relabundanc_modules$product[which(is.na(nitrogen_met_relabundanc_modules$NAME))]
+
+dna_rna_relabundance_energymet_taxa <- nitrogen_met_relabundanc_modules %>% 
+  group_by(classification) %>% 
+  summarise(across(all_of(c(sample_names,"count")),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+otu <- as.matrix(dna_rna_relabundance_energymet_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+rownames(otu) <- dna_rna_relabundance_energymet_taxa$classification
+taxa <- as.matrix(dna_rna_relabundance_energymet_taxa[,c("Kingdom","Phylum","Class","Order","Family","Genus","Species")])
+rownames(taxa) <- dna_rna_relabundance_energymet_taxa$classification
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_lOct22_R1","DNA_eOct22_R1","DNA_Mar22_R1","DNA_Feb22_R1",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "Mar22_R1", "Mar22_R2","Mar22_R3",
+                      "Feb22_R1","Feb22_R2","Feb22_R3")
+
+# Create a sample_data dataframe
+sdf <- data.frame(SAMPLE = sample_names(physeq), new_label = gsub("_R[1-3]", "", sample_names(physeq)))
+rownames(sdf) <- sdf$SAMPLE
+
+# Attach it to the phyloseq object
+physeq_nm <- merge_phyloseq(physeq, sample_data(sdf))
+
+# Now plot, using the column name (not the vector) for label
+taxa_order_plot_nm <- physeq_nm %>% microViz::comp_barplot(tax_level = "Order",order_with_all_taxa = TRUE,merge_other = FALSE,
+                                                           bar_outline_colour = TRUE, sample_order = sample_order_vec, n_taxa = 20,
+                                                           tax_transform_for_plot = "identity",label = "new_label",   # <- name of the new sample_data column
+                                                           bar_width = 0.95, palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+) + coord_flip() + guides(fill = guide_legend(ncol = 1))
+
+#####Sulfur metabolism####
+sulfur_met_relabundanc_modules <- dna_rna_relabundance_modules %>% filter(CLASS_specificPathway.KEGG == "Sulfur metabolism" | CLASS_specificPathway.OMd == "Sulfur metabolism")
+sulfur_met_relabundanc_modules$NAME[which(is.na(sulfur_met_relabundanc_modules$NAME))] <- sulfur_met_relabundanc_modules$product[which(is.na(sulfur_met_relabundanc_modules$NAME))]
+
+dna_rna_relabundance_energymet_taxa <- sulfur_met_relabundanc_modules %>% 
+  group_by(classification) %>% 
+  summarise(across(all_of(c(sample_names,"count")),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+otu <- as.matrix(dna_rna_relabundance_energymet_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+
+rownames(otu) <- dna_rna_relabundance_energymet_taxa$classification
+taxa <- as.matrix(dna_rna_relabundance_energymet_taxa[,c("Kingdom","Phylum","Class","Order","Family","Genus","Species")])
+rownames(taxa) <- dna_rna_relabundance_energymet_taxa$classification
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_lOct22_R1","DNA_eOct22_R1","DNA_Mar22_R1","DNA_Feb22_R1",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "Mar22_R1", "Mar22_R2","Mar22_R3",
+                      "Feb22_R1","Feb22_R2","Feb22_R3")
+
+# Create a sample_data dataframe
+sdf <- data.frame(SAMPLE = sample_names(physeq), new_label = gsub("_R[1-3]", "", sample_names(physeq)))
+rownames(sdf) <- sdf$SAMPLE
+
+# Attach it to the phyloseq object
+physeq_sm <- merge_phyloseq(physeq, sample_data(sdf))
+
+# Now plot, using the column name (not the vector) for label
+taxa_order_plot_sm <- physeq_sm %>% microViz::comp_barplot(tax_level = "Order",order_with_all_taxa = TRUE,merge_other = FALSE,
+                                                           bar_outline_colour = TRUE, sample_order = sample_order_vec, n_taxa = 20,
+                                                           tax_transform_for_plot = "identity",label = "new_label",   # <- name of the new sample_data column
+                                                           bar_width = 0.95, palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+) + coord_flip() + guides(fill = guide_legend(ncol = 1))
+
+####Iron cycling####
+iron_relabundanc_modules <- dna_rna_relabundance_modules %>% filter(CLASS_specificPathway.KEGG == "Iron oxidation [Suhadolnik et al. (2021)]" | CLASS_specificPathway.OMd == "Iron oxidation [Suhadolnik et al. (2021)]")
+iron_relabundanc_modules$NAME[which(is.na(iron_relabundanc_modules$NAME))] <- iron_relabundanc_modules$product[which(is.na(iron_relabundanc_modules$NAME))]
+dna_rna_relabundance_energymet_taxa <- iron_relabundanc_modules %>% 
+  group_by(classification) %>% 
+  summarise(across(all_of(c(sample_names,"count")),sum)) %>% 
+  separate(classification,into = c("Kingdom","Phylum","Class","Order","Family","Genus","Species"), sep = ";",remove = F,convert = T)
+
+otu <- as.matrix(dna_rna_relabundance_energymet_taxa[,sample_names])
+colnames(otu) <- gsub("metatranscriptome_","",colnames(otu))
+colnames(otu) <- gsub("metagenome","DNA",colnames(otu))
+
+rownames(otu) <- dna_rna_relabundance_energymet_taxa$classification
+taxa <- as.matrix(dna_rna_relabundance_energymet_taxa[,c("Kingdom","Phylum","Class","Order","Family","Genus","Species")])
+rownames(taxa) <- dna_rna_relabundance_energymet_taxa$classification
+
+OTU = otu_table(otu, taxa_are_rows = TRUE)
+TAX = tax_table(taxa)
+physeq = phyloseq(OTU, TAX)
+physeq <- microViz::tax_fix(physeq)
+sample_order_vec <- c("DNA_lOct22_R1","DNA_eOct22_R1","DNA_Mar22_R1","DNA_Feb22_R1",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "lOct22_R1","lOct22_R2","lOct22_R3",
+                      "Mar22_R1", "Mar22_R2","Mar22_R3",
+                      "Feb22_R1","Feb22_R2","Feb22_R3")
+
+# Create a sample_data dataframe
+sdf <- data.frame(SAMPLE = sample_names(physeq), new_label = gsub("_R[1-3]", "", sample_names(physeq)))
+rownames(sdf) <- sdf$SAMPLE
+
+# Attach it to the phyloseq object
+physeq_ic <- merge_phyloseq(physeq, sample_data(sdf))
+
+# Now plot, using the column name (not the vector) for label
+taxa_order_plot_ic <- physeq_ic %>% microViz::comp_barplot(tax_level = "Order",order_with_all_taxa = TRUE,merge_other = FALSE,
+                                                           bar_outline_colour = TRUE, sample_order = sample_order_vec, n_taxa = 20,
+                                                           tax_transform_for_plot = "identity",label = "new_label",   # <- name of the new sample_data column
+                                                           bar_width = 0.95, palette = microViz::distinct_palette(pal = "kelly", add = "lightgrey")
+) + coord_flip() + guides(fill = guide_legend(ncol = 1))
+
+####Combining the taxa plot####
+# combined_plot <- (taxa_order_plot_cazymes / taxa_order_plot_cf / taxa_order_plot_nm / taxa_order_plot_sm / taxa_order_plot_ic) + 
+#   patchwork::plot_layout(guides = "collect") &
+#   theme(legend.position = "right")
+###############################################################################################################################################################################################################
+#### GENE PLOT ####
+#### CAZymes gene plot####
+
+dna_rna_rclr_cazyme_df <- dna_rna_rclr_cazyme %>% group_by(CAZyme,V5)
+
+gene_rclr_plot_cazyme <- dna_rna_rclr_cazyme_df %>% pivot_longer(cols = sample_names,names_to = "samples",values_to = "rclr") %>% 
+  separate(samples,into = c("type","month","replicate"),sep = "_",remove = F,convert = T) %>%
+  group_by(CAZyme,V5, type, month) %>%  # group by what you want to average across
+  summarise(mean_rclr = mean(rclr, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x=paste0(CAZyme,"_",V5),y=mean_rclr)) + geom_col(fill = "brown") + facet_grid(type~fct_relevel(month,"Feb22","Mar22","eOct22","lOct22"),scales = "free") + theme_bw(base_size = 12,base_family = "Times New Roman") +
+  theme(axis.text = element_text(colour = "black",size = 16),axis.text.x = element_text(angle = 45,hjust = 1,size = 7.5),
+        strip.background = element_rect(fill = "transparent"), strip.text = element_text(family = "Times New Roman",colour = "black",size = 18),
+        axis.title = element_text(colour = "black",size = 16),
+        panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("CAZymes")
+
+#### Carbon fixation gene plot####
+df_rclr_carbon <- carbon_met_rclr_modules %>% group_by(product,gene) %>% summarise(across(all_of(sample_names), mean),across("count",sum))
+
+gene_rclr_plot_cf <- df_rclr_carbon %>% pivot_longer(cols = sample_names,names_to = "samples",values_to = "rclr") %>% 
+  separate(samples,into = c("type","month","replicate"),sep = "_",remove = F,convert = T) %>%
+  group_by(gene, type, month) %>%  # group by what you want to average across
+  summarise(mean_rclr = mean(rclr, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x=gene,y=mean_rclr)) + geom_col(fill = "mediumpurple1") + facet_grid(type~fct_relevel(month,"Feb22","Mar22","eOct22","lOct22"),scales = "free") + theme_bw(base_size = 12,base_family = "Times New Roman") +
+  theme(axis.text = element_text(colour = "black",size = 16),axis.text.x = element_text(angle = 45,hjust = 1),
+        strip.background = element_rect(fill = "transparent"),strip.text = element_text(family = "Times New Roman",colour = "black",size = 18),
+        axis.title = element_text(colour = "black",size = 16),
+        panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("CAZymes")
+
+energy_mat_pca <- t(as.matrix(df_cf[,c(3:18)]))
+rownames(energy_mat_pca)[1:4] <- paste0("DNA_",rownames(energy_mat_pca)[1:4])
+colnames(energy_mat_pca) <- df_cf$NAME
+
+#MT
+res.pca.mt <- prcomp(energy_mat_pca[-c(1:4),which(apply(energy_mat_pca[-c(1:4),], 2, var) != 0)], scale = TRUE)
+screen_plot_mt <- factoextra::fviz_eig(res.pca.mt)
+
+biplot_mt <- factoextra::fviz_pca_biplot(res.pca.mt, repel = TRUE, col.var = "mediumpurple1", # Variables color
+                                         col.ind = "black",  # Individuals color
+                                         title = paste0("Metatranscriptome ","Carbon (re)cycling"," - PCA biplot")
+)
+
+
+#### Nitrogen metabolism gene plot####
+df_rclr_nitrogen_met <- nitrogen_met_rclr_modules %>% group_by(product,gene) %>% summarise(across(all_of(sample_names), mean),across("count",sum))
+
+gene_rclr_plot_nm <- df_rclr_nitrogen_met %>% pivot_longer(cols = sample_names,names_to = "samples",values_to = "rclr") %>% 
+  separate(samples,into = c("type","month","replicate"),sep = "_",remove = F,convert = T) %>%
+  group_by(gene, type, month) %>%  # group by what you want to average across
+  summarise(mean_rclr = mean(rclr, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x=gene,y=mean_rclr)) + geom_col(fill = "navy") + facet_grid(type~fct_relevel(month,"Feb22","Mar22","eOct22","lOct22"),scales = "free") + theme_bw(base_size = 12,base_family = "Times New Roman") +
+  theme(axis.text = element_text(colour = "black",size = 16),axis.text.x = element_text(angle = 45,hjust = 1),
+        strip.background = element_rect(fill = "transparent"),strip.text = element_text(family = "Times New Roman",colour = "black",size = 18),
+        axis.title = element_text(colour = "black",size = 16),
+        panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("Genes involved in Nitrogen Metabolism")
+
+#### Sulfur metabolism gene plot####
+df_rclr_sulfur_met <- sulfur_met_rclr_modules %>% group_by(product,gene) %>% summarise(across(all_of(sample_names), mean),across("count",sum))
+
+gene_rclr_plot_sm <- df_rclr_sulfur_met %>% pivot_longer(cols = sample_names,names_to = "samples",values_to = "rclr") %>% 
+  separate(samples,into = c("type","month","replicate"),sep = "_",remove = F,convert = T) %>%
+  group_by(gene, type, month) %>%  # group by what you want to average across
+  summarise(mean_rclr = mean(rclr, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x=gene,y=mean_rclr)) + geom_col(fill = "goldenrod") + facet_grid(type~fct_relevel(month,"Feb22","Mar22","eOct22","lOct22"),scales = "free") + 
+  theme_bw(base_size = 12,base_family = "Times New Roman") +
+  theme(axis.text = element_text(colour = "black",size = 16),axis.text.x = element_text(angle = 45,hjust = 1),
+        strip.background = element_rect(fill = "transparent"), strip.text = element_text(family = "Times New Roman",colour = "black",size = 18),
+        axis.title = element_text(colour = "black",size = 16),
+        panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("Genes involved in Sulfur Metabolism")
+
+#### Iron cycling ####
+df_rclr_iron <- iron_rclr_modules %>% group_by(product,gene) %>% summarise(across(all_of(sample_names), mean),across("count",sum))
+
+gene_rclr_plot_ic <- df_rclr_iron %>% pivot_longer(cols = sample_names,names_to = "samples",values_to = "rclr") %>% 
+  separate(samples,into = c("type","month","replicate"),sep = "_",remove = F,convert = T) %>%
+  group_by(gene, type, month) %>%  # group by what you want to average across
+  summarise(mean_rclr = mean(rclr, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x=gene,y=mean_rclr)) + geom_col(fill = "grey") + facet_grid(type~fct_relevel(month,"Feb22","Mar22","eOct22","lOct22"),scales = "free") + theme_bw(base_size = 12,base_family = "Times New Roman") +
+  theme(axis.text = element_text(colour = "black",size = 16),axis.text.x = element_text(angle = 45,hjust = 1),
+        strip.background = element_rect(fill = "transparent"),strip.text = element_text(family = "Times New Roman",colour = "black",size = 18),
+        axis.title = element_text(colour = "black",size = 16),
+        panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("Genes involved in Iron cycling")
+
+##############################################################################################################################################################################################################
+cairo_pdf(filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_13Oct25.pdf",
+          width = 30,height = 30,onefile = T,family = "Times New Roman",bg = "transparent")
+print(ggpubr::ggarrange(grid.grabExpr(draw(cazyme_hm)),taxa_order_plot_cazymes,gene_rclr_plot_cazyme,
+                        grid.grabExpr(draw(df_hm_cf)),taxa_order_plot_cf,biplot_mt,
+                        grid.grabExpr(draw(df_hm_nm)),taxa_order_plot_nm,gene_rclr_plot_nm,
+                        grid.grabExpr(draw(df_hm_sm)),taxa_order_plot_sm,gene_rclr_plot_sm,
+                        grid.grabExpr(draw(df_hm_ic)),taxa_order_plot_ic,gene_rclr_plot_ic,
+                        ncol= 3,nrow = 5, labels = "AUTO"))
+dev.off()
+
+cairo_pdf(filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_geneAbundance_supplementary.pdf",
+          width = 15,height = 30,onefile = T,family = "Times New Roman",bg = "transparent")
+print(ggpubr::ggarrange(gene_rclr_plot_cazyme,
+                        biplot_mt,
+                        gene_rclr_plot_nm,
+                        gene_rclr_plot_sm,
+                        gene_rclr_plot_ic,
+                        ncol= 1,nrow = 5, labels = "AUTO",font.label = list(font="Times New Roman", size=20,face="bold")))
+dev.off()
+
+# Create your arranged plot first (without opening the device yet)
+combined_plot <- ggpubr::ggarrange(
+  gene_rclr_plot_cazyme,
+  biplot_mt,
+  gene_rclr_plot_nm,
+  gene_rclr_plot_sm,
+  gene_rclr_plot_ic,
+  ncol = 1,
+  nrow = 5,
+  labels = "AUTO",
+  font.label = list(size = 20, face = "bold")  # keep it simple, remove font name to avoid Cairo font issues
+)
+
+# Now save as high-resolution PNG using Cairo
+Cairo::CairoPNG(
+  filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_geneAbundance_supplementary.png",
+  width = 4800,    # pixels; 150 px was too small before
+  height = 9000,   # increase size for stacked plots
+  dpi = 300,
+  bg = "white"
+)
+
+# Print the arranged plot into the PNG device
+print(combined_plot)
+
+# Always close the device
+dev.off()
+
+```
 ### Carbon metabolism [Supplementary Figure S12]
 
 ```
