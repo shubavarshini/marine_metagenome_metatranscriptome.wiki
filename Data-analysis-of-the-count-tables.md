@@ -526,7 +526,7 @@ sample_order_vec <- c("DNA_Feb22_R1","DNA_Mar22_R1","DNA_eOct22_R1","DNA_lOct22_
 unique_names <- unique(taxa[, "NAME"])
 
 # Optional: store all plots in a list
-cairo_pdf(filename = "Supp_Fig_S20.pdf", width = 8,height = 5,onefile = T,family = "Times New Roman",bg = "transparent")
+cairo_pdf(filename = "Supp_Fig_S12.pdf", width = 8,height = 5,onefile = T,family = "Times New Roman",bg = "transparent")
 for (nm in unique_names) {
   # message("Plotting: ", nm)
   
