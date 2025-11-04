@@ -486,7 +486,7 @@ zscores_matrix_allTaxa_hm <- Heatmap(zscores_matrix_allTaxa[-11,c(4,3,2,1,rev(5:
                                        annotation_name_rot=0)
 )
 ```
-### Differential Expression as denoted by KEGG modules and taxonomic distribution for CAZymes (A), carbon (re)cycling (B), nitrogen metabolism (C), sulfur metabolism (D) and iron cycling (E). [Figure 5]
+### Differential Expression as denoted by KEGG modules and taxonomic distribution for CAZymes, carbon (re)cycling, nitrogen metabolism, sulfur metabolism and iron cycling. [Figure 5 and Supplementary Figure S13]
 ```
 suppressMessages(library(data.table))
 suppressMessages(library(tidyverse))
@@ -496,15 +496,10 @@ suppressMessages(library(factoextra))
 suppressMessages(library(phyloseq))
 
 ####load_data####
-###Metatranscriptome labels already changed in script pathwayModuleNames_taxanomy_abundances.R
-
-dna_rna_relabundance_modules <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots/pathwayModuleNames_taxanomy_dna_rna_relabundance_allRows.tsv",
-                                      sep="\t",stringsAsFactors = F,data.table = F)
-dna_rna_rclr_modules <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots/pathwayModuleNames_taxanomy_dna_rna_rclr_allRows.tsv",
-                              sep="\t",stringsAsFactors = F,data.table = F)
+Supplementary table S8 relative abundances (dna_rna_relab_modules) and rclr transformed (dna_rna_rclr_modules)
 #####HEATMAPS####
 ################ CAZymes HM ##################
-cazyme_db <- fread("~/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/subfam_EC_mapping.tsv",sep="\t",stringsAsFactors = F,data.table = F)
+cazyme_db as mentioned in supplementry text S5
 dna_rna_rclr_cazyme <- left_join(dna_rna_rclr_modules,cazyme_db,by=c("EC_number"="V2"),multiple = "first")
 dna_rna_rclr_cazyme$V5[dna_rna_rclr_cazyme$EC_number == "2.4.1.-"] <- "Hexosyltransferases"
 dna_rna_rclr_cazyme$V5[dna_rna_rclr_cazyme$EC_number == "1.-.-.-"] <- "Oxidoreductases"
@@ -512,9 +507,7 @@ dna_rna_rclr_cazyme <- dna_rna_rclr_cazyme %>% filter(if_all(c(V1, V3, V4, V5),~
 dna_rna_rclr_cazyme$CAZyme <- str_extract(dna_rna_rclr_cazyme$V1,"^([A-Za-z]{2,3})")
 dna_rna_rclr_cazyme$V5[which(dna_rna_rclr_cazyme$V5 == "-")] <- "Others"
 
-sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1", "metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",
-                  "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",
-                  "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
+sample_names <- c("metagenome_eOct22_R1","metagenome_Feb22_R1","metagenome_lOct22_R1","metagenome_Mar22_R1","metatranscriptome_eOct22_R1","metatranscriptome_eOct22_R2",              "metatranscriptome_eOct22_R3","metatranscriptome_Feb22_R1","metatranscriptome_Feb22_R2","metatranscriptome_Feb22_R3","metatranscriptome_lOct22_R1","metatranscriptome_lOct22_R2",                 "metatranscriptome_lOct22_R3","metatranscriptome_Mar22_R1","metatranscriptome_Mar22_R2","metatranscriptome_Mar22_R3")
 
 dna_rna_rclr_cazyme_df <- dna_rna_rclr_cazyme %>% group_by(CAZyme,V5) %>% 
   summarise(count = n(),
@@ -1087,7 +1080,7 @@ gene_rclr_plot_ic <- df_rclr_iron %>% pivot_longer(cols = sample_names,names_to 
         panel.grid = element_blank()) + ylab("Mean rCLR") + xlab("Genes involved in Iron cycling")
 
 ##############################################################################################################################################################################################################
-cairo_pdf(filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_13Oct25.pdf",
+cairo_pdf(filename = "figure_5.pdf",
           width = 30,height = 30,onefile = T,family = "Times New Roman",bg = "transparent")
 print(ggpubr::ggarrange(grid.grabExpr(draw(cazyme_hm)),taxa_order_plot_cazymes,gene_rclr_plot_cazyme,
                         grid.grabExpr(draw(df_hm_cf)),taxa_order_plot_cf,biplot_mt,
@@ -1097,7 +1090,7 @@ print(ggpubr::ggarrange(grid.grabExpr(draw(cazyme_hm)),taxa_order_plot_cazymes,g
                         ncol= 3,nrow = 5, labels = "AUTO"))
 dev.off()
 
-cairo_pdf(filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_geneAbundance_supplementary.pdf",
+cairo_pdf(filename = "figure_S13.pdf",
           width = 15,height = 30,onefile = T,family = "Times New Roman",bg = "transparent")
 print(ggpubr::ggarrange(gene_rclr_plot_cazyme,
                         biplot_mt,
@@ -1122,7 +1115,7 @@ combined_plot <- ggpubr::ggarrange(
 
 # Now save as high-resolution PNG using Cairo
 Cairo::CairoPNG(
-  filename = "/home/shuba/Documents/GEOMAR_Keil_oceanMicrobome_Wyler/salmonQuant_genes/individual_metabolism_plots_ABCD/figure_5_geneAbundance_supplementary.png",
+  filename = "figure_S13.png",
   width = 4800,    # pixels; 150 px was too small before
   height = 9000,   # increase size for stacked plots
   dpi = 300,
